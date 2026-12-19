@@ -154,6 +154,7 @@ function App({ user }) {
       <CategoriesPage
         categories={library.categories}
         onAddCategory={library.createCategory}
+        onEditCategory={library.editCategory}
         onDeleteCategory={library.removeCategory}
         onDeleteCategories={library.removeCategories}
         onReorderCategories={library.reorderCategoryList}

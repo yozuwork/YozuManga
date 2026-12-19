@@ -15,12 +15,14 @@ import './CategoriesPage.css'
 function CategoriesPage({
   categories,
   onAddCategory,
+  onEditCategory,
   onDeleteCategory,
   onDeleteCategories,
   onReorderCategories,
   onNavigateCategory,
 }) {
   const [activeCategoryType, setActiveCategoryType] = useState('all')
+  const [editing, setEditing] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isEditingCards, setIsEditingCards] = useState(false)
   const { confirm, showMessage } = useDialog()
@@ -33,11 +35,12 @@ function CategoriesPage({
 
   async function addCategory(category) {
     try {
-      await onAddCategory(category)
-      showMessage('新的分類已建立。', { title: '新增成功', variant: 'success' })
+      if (editing) await onEditCategory(editing.id, category)
+      else await onAddCategory(category)
+      showMessage(editing ? '分類已更新。' : '新的分類已建立。', { title: '儲存成功', variant: 'success' })
       return true
     } catch (error) {
-      showMessage(error.message, { title: '新增失敗', variant: 'error' })
+      showMessage(error.message, { title: '儲存失敗', variant: 'error' })
       return false
     }
   }
@@ -148,6 +151,10 @@ function CategoriesPage({
           <CategoryCard
             category={category}
             onNavigate={onNavigateCategory}
+            onEdit={() => {
+              setEditing(category)
+              setIsModalOpen(true)
+            }}
             onDelete={deleteCategory}
             selectionMode={selection.isSelecting}
             selected={selection.selectedIds.has(category.id)}
@@ -177,12 +184,16 @@ function CategoriesPage({
       <button className="fab-add show" type="button" aria-label="新增分類" onClick={() => setIsModalOpen(true)}>
         <FiPlus aria-hidden="true" />
       </button>
-      <AddCategoryModal
+      {isModalOpen && <AddCategoryModal
         isOpen={isModalOpen}
         categories={categories}
-        onClose={() => setIsModalOpen(false)}
+        editing={editing}
+        onClose={() => {
+          setEditing(null)
+          setIsModalOpen(false)
+        }}
         onAdd={addCategory}
-      />
+      />}
     </main>
   )
 }

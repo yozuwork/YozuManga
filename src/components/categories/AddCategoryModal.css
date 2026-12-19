@@ -48,3 +48,15 @@
   flex: none;
   accent-color: var(--ink);
 }
+
+.category-preview {
+  width: 140px;
+  height: 140px;
+  object-fit: cover;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+}
+
+#category-cover {
+  margin-bottom: 8px;
+}

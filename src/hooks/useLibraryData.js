@@ -341,9 +341,27 @@ export default function useLibraryData() {
   }, [])
 
   const editCategory = useCallback(async (id, data) => {
-    await updateCategory(id, data)
+    const oldName = categories.find((item) => item.id === id).name
+    function renamedWorks(list) {
+      const changes = new Map()
+      if (oldName === data.name) return changes
+      for (const work of list) {
+        const current = work.genres?.length ? work.genres : [work.genre]
+        if (!current.includes(oldName)) continue
+        const genres = [...new Set(current.map((name) => name === oldName ? data.name : name))]
+        changes.set(work.id, { genres, genre: genres[0] })
+      }
+      return changes
+    }
+    const mangas = renamedWorks(mangaList)
+    const books = renamedWorks(bookList)
+    await updateCategory(id, data, { mangas, books })
+    const apply = (changes) => (list) => list.map((work) =>
+      changes.has(work.id) ? { ...work, ...changes.get(work.id) } : work)
+    if (mangas.size) setMangaList(apply(mangas))
+    if (books.size) setBookList(apply(books))
     setCategories((list) => replaceById(list, id, data))
-  }, [])
+  }, [categories, mangaList, bookList])
 
   const removeCategory = useCallback(async (id) => {
     await deleteCategory(id)

@@ -10,6 +10,7 @@ import {
   FiX,
 } from 'react-icons/fi'
 import './MangaModal.css'
+import { getWorkPreview } from '../../utils/workPreview.js'
 import { useDialog } from '../common/DialogProvider.jsx'
 import MultiSelectTags from '../common/MultiSelectTags.jsx'
 import { compressCoverImage } from '../../utils/compressCoverImage.js'
@@ -95,6 +96,8 @@ function MangaModal({
   const [isUpdateTimeEdited, setIsUpdateTimeEdited] = useState(false)
   const [isProcessingCover, setIsProcessingCover] = useState(false)
   const { showMessage } = useDialog()
+  const previewRequest = useRef(null)
+  const [previewMessage, setPreviewMessage] = useState('')
   const titleInputRef = useRef(null)
   const fileInputRef = useRef(null)
   const coverBannerRef = useRef(null)
@@ -138,7 +141,11 @@ function MangaModal({
     setIsCoverFocused(false)
 
     const focusFrame = requestAnimationFrame(() => titleInputRef.current?.focus())
-    return () => cancelAnimationFrame(focusFrame)
+    setPreviewMessage('')
+    return () => {
+      cancelAnimationFrame(focusFrame)
+      previewRequest.current?.abort()
+    }
   }, [defaultTemplate, isOpen, manga, readingStatuses])
 
   useEffect(() => {
@@ -201,7 +208,39 @@ function MangaModal({
     setForm((currentForm) => ({ ...currentForm, [name]: value }))
   }
 
-  function updateLink(index, value) {
+  function cancelPreview() {
+    previewRequest.current?.abort()
+    setPreviewMessage('')
+  }
+
+  async function previewLink(index, value) {
+    const controller = new AbortController()
+    previewRequest.current = controller
+    setPreviewMessage('正在讀取作品資訊…')
+    try {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])
+      const { title, coverUrl } = await getWorkPreview(value, signal)
+      if (controller.signal.aborted) return
+      setForm((current) => {
+        if (current.links[index]?.trim() !== value) return current
+        return {
+          ...current,
+          title: current.title.trim() ? current.title : title || '',
+          coverUrl: current.coverUrl || coverUrl || '',
+        }
+      })
+      const missing = [!form.title.trim() && !title && '書名', !form.coverUrl && !coverUrl && '封面'].filter(Boolean)
+      setPreviewMessage(missing.length ? '未取得' + missing.join('和') + '，可手動補上。' : '已讀取作品資訊。')
+    } catch {
+      if (!controller.signal.aborted) setPreviewMessage('無法讀取連結，請手動填寫書名和封面。')
+    }
+  }
+
+  function updateLink(index, value, pasted) {
+    cancelPreview()
+    if (pasted && /^https?:\/\//i.test(value.trim()) && (!form.title.trim() || !form.coverUrl)) {
+      previewLink(index, value.trim())
+    }
     setForm((currentForm) => ({
       ...currentForm,
       links: currentForm.links.map((link, linkIndex) => linkIndex === index ? value : link),
@@ -213,6 +252,7 @@ function MangaModal({
   }
 
   function removeLink(index) {
+    cancelPreview()
     setForm((currentForm) => ({
       ...currentForm,
       links: currentForm.links.filter((_, linkIndex) => linkIndex !== index),
@@ -561,6 +601,8 @@ function MangaModal({
 
             <div className="form-field">
               <label htmlFor="manga-link-0">作品連結（選填）</label>
+              <small>貼上公開網址會透過 Microlink 補上空白的書名與封面，請勿貼上私人連結。</small>
+              <small role="status">{previewMessage}</small>
               <div className="work-link-list">
                 {form.links.map((link, index) => (
                   <div className="work-link-row" key={index}>
@@ -570,7 +612,7 @@ function MangaModal({
                       value={link}
                       placeholder="https://…"
                       aria-label={`作品連結 ${index + 1}`}
-                      onChange={(event) => updateLink(index, event.target.value)}
+                      onChange={(event) => updateLink(index, event.target.value, event.nativeEvent.inputType === 'insertFromPaste')}
                     />
                     {index === 0 ? (
                       <button

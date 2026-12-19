@@ -1,5 +1,5 @@
 import '../manga/MangaCard.css'
-import { FiBook, FiBookOpen, FiTrash2 } from 'react-icons/fi'
+import { FiBook, FiBookOpen, FiEdit3, FiTrash2 } from 'react-icons/fi'
 import CardSelectionControl from '../common/CardSelectionControl.jsx'
 import './CategoryCard.css'
 
@@ -7,6 +7,7 @@ function CategoryCard({
   category,
   onNavigate,
   onDelete,
+  onEdit,
   selectionMode,
   selected,
   onToggleSelect,
@@ -59,8 +60,26 @@ function CategoryCard({
           <FiTrash2 aria-hidden="true" />
         </button>
       )}
+      <button
+        type="button"
+        className="category-edit"
+        aria-label={`編輯分類「${category.name}」`}
+        aria-haspopup="dialog"
+        onPointerDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation()
+          onEdit()
+        }}
+      >
+        <FiEdit3 aria-hidden="true" /> 編輯
+      </button>
       <div className="cover">
         <span>{category.name}</span>
+        {category.coverUrl && (
+          <img key={category.coverUrl} src={category.coverUrl} alt="" loading="lazy"
+            onError={(event) => { event.currentTarget.hidden = true }} />
+        )}
         <div className="tag category-type-icons" aria-label={typeIconsLabel(category.types)}>
           {category.types.includes('manga') && <FiBookOpen aria-hidden="true" />}
           {category.types.includes('book') && <FiBook aria-hidden="true" />}
